@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- the game's flagged tile: a raised slate tile (lit top, shadowed lip) with the red flag -->
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#434b63"/>
+      <stop offset=".38" stop-color="#343b50"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="64" height="64" rx="10"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="64" height="64" fill="#1c2030"/>
+    <rect width="64" height="58" fill="url(#face)"/>
+    <rect width="64" height="1.6" fill="#fff" opacity=".08"/>
+  </g>
+  <g transform="translate(10.5 9) scale(1.8)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
+    <path d="M7 3v18" stroke="#d9dce6"/>
+    <path d="M8 4h10l-3 4 3 4H8z" fill="#ff5a4f" stroke="#ff5a4f" stroke-width="1.4"/>
+    <path d="M4.5 21h7" stroke="#d9dce6"/>
+  </g>
+</svg>
