@@ -1,15 +1,15 @@
 {
   "files": {
     "main.css": "/minesweeper/static/css/main.ec575655.css",
-    "main.js": "/minesweeper/static/js/main.0cc8a772.js",
+    "main.js": "/minesweeper/static/js/main.62d8ee4d.js",
     "static/js/453.7a4aac71.chunk.js": "/minesweeper/static/js/453.7a4aac71.chunk.js",
     "index.html": "/minesweeper/index.html",
     "main.ec575655.css.map": "/minesweeper/static/css/main.ec575655.css.map",
-    "main.0cc8a772.js.map": "/minesweeper/static/js/main.0cc8a772.js.map",
+    "main.62d8ee4d.js.map": "/minesweeper/static/js/main.62d8ee4d.js.map",
     "453.7a4aac71.chunk.js.map": "/minesweeper/static/js/453.7a4aac71.chunk.js.map"
   },
   "entrypoints": [
     "static/css/main.ec575655.css",
-    "static/js/main.0cc8a772.js"
+    "static/js/main.62d8ee4d.js"
   ]
 }
