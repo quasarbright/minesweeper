@@ -9,7 +9,7 @@
   --border:    #2b3142;
   --text:      #e8eaf1;
   --muted:     #8d93a8;
-  --faint:     #565c70;
+  --faint:     #7f869c;
 
   --accent:    #ffc247;   /* signal amber: primary actions, the safe start, the solver */
   --accent-hi: #ffd57e;
@@ -89,10 +89,8 @@ mike-footer { margin-top: auto; }
   transition: background .15s;
 }
 .ms-sound svg { width: 30px; height: 30px; transform: skewX(-6deg); }
-.ms-sound svg path { fill: none; stroke-width: 2.4; stroke-linecap: butt; }
-.ms-sound svg polygon.on { fill: var(--led); filter: drop-shadow(0 0 3px rgba(255, 75, 62, .55)); }
-.ms-sound svg path.on { stroke: var(--led); filter: drop-shadow(0 0 3px rgba(255, 75, 62, .55)); }
-.ms-sound svg path.off { stroke: var(--led-off); }
+.ms-sound svg .on { fill: var(--led); filter: drop-shadow(0 0 3px rgba(255, 75, 62, .55)); }
+.ms-sound svg .off { fill: var(--led-off); }
 .ms-sound:hover .ms-sound-glass { background: #161a24; }
 .ms-sound:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; border-radius: 8px; }
 .ms-stat-label { font-size: .7rem; font-weight: 600; letter-spacing: .06em; color: var(--faint); }
@@ -152,6 +150,9 @@ mike-footer { margin-top: auto; }
 }
 .ms-wave-num { animation: ms-wave-num .22s ease-out calc(var(--d) + .1s) both; }
 @keyframes ms-wave-num { from { opacity: 0; transform: scale(.5); } }
+/* a game that ends mid-wave shows its final board at once */
+.is-won .ms-cell.is-wave::before, .is-lost .ms-cell.is-wave::before { display: none; }
+.is-won .ms-wave-num, .is-lost .ms-wave-num { animation: none; }
 .is-solving .ms-cell.is-open { animation: ms-solve .5s ease-out; }
 @keyframes ms-solve { from { transform: scale(.8); background: var(--accent); } 40% { background: rgba(255, 194, 71, .35); } }
 
@@ -264,4 +265,35 @@ mike-footer { margin-top: auto; }
 @media (prefers-reduced-motion: reduce) {
   .ms-cell, .ms-board, .ms-result, .ms-cell.is-start, .ms-wave-num { animation: none !important; }
   .ms-cell.is-wave::before { display: none; }
+}
+
+/* ---------- short landscape screens (a phone on its side, the Duo unfolded sideways) ----------
+   there's no height for a column, so the scoreboard and controls sit beside the board */
+@media (orientation: landscape) and (max-height: 640px) and (min-width: 700px) {
+  .ms-page { padding: 10px 16px 4px; gap: 8px; }
+  .ms-head { display: flex; align-items: baseline; gap: 12px; }
+  .ms-title { font-size: 1.6rem; }
+  .ms-sub { margin: 0; font-size: .82rem; }
+  .ms-seg { flex-direction: row; gap: 6px; min-width: 0; padding: 5px 12px; }
+  .ms-game {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr;
+    align-items: start; justify-items: center; column-gap: 16px; row-gap: 10px;
+  }
+  .ms-board-wrap { grid-column: 1; grid-row: 1 / span 3; }
+  /* a narrow side column, so wide boards keep their width: the counters stack */
+  .ms-score { grid-column: 2; grid-row: 1; flex-direction: column; padding: 6px 8px; width: 100%; }
+  .ms-stat { flex-direction: row; justify-content: space-between; gap: 8px; padding: 5px 2px; }
+  .ms-stat + .ms-stat { border-left: 0; border-top: 1px solid var(--border); }
+  .ms-led svg { width: 13px; height: 22px; }
+  .ms-led { padding: 4px 6px; }
+  .ms-sound-glass { width: 32px; height: 30px; }
+  .ms-sound svg { width: 24px; height: 24px; }
+  .ms-controls, .ms-result {
+    grid-column: 2; grid-row: 2; flex-direction: column; flex-wrap: nowrap; align-items: stretch;
+    width: 100%; gap: 8px; min-height: 0;
+  }
+  .ms-result-text { justify-content: center; }
+  .ms-controls .ms-count { justify-content: center; }
+  .ms-btn { height: 40px; }
+  .ms-hint { grid-column: 2; grid-row: 3; margin: 0; max-width: 17ch; font-size: .76rem; }
 }

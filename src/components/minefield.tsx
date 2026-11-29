@@ -240,7 +240,9 @@ function useBoardLayout(ref: React.RefObject<HTMLDivElement>, width: number, hei
       // on a landscape screen the whole game fits without scrolling: the board gets what's left
       // between its top edge and the controls, hint and footer below it (~185px)
       const top = el.getBoundingClientRect().top + window.scrollY
-      const availH = Math.max(240, vh - top - 185)
+      // ...unless the controls sit beside the board (short landscape screens, see App.css)
+      const side = window.matchMedia('(orientation: landscape) and (max-height: 640px) and (min-width: 700px)').matches
+      const availH = Math.max(240, vh - top - (side ? 14 : 185))
       const pad = vw <= 600 ? 12 : 16
       const fit = (gap: number) => {
         const fitW = (availW - pad - (cols - 1) * gap) / cols
@@ -378,6 +380,33 @@ export function Cell({minefield, endState, index, onReveal, onFlag, waveDelay, i
 
 // ---------- sound on/off, the scoreboard's third slot ----------
 
+// a segment bar from (x1,y1) to (x2,y2), pointed at both ends like the digits' segments
+function bar(x1: number, y1: number, x2: number, y2: number, t = 2.2) {
+  const len = Math.hypot(x2 - x1, y2 - y1)
+  const ux = (x2 - x1) / len, uy = (y2 - y1) / len
+  const nx = -uy * t / 2, ny = ux * t / 2
+  const h = t / 2
+  const pts = [
+    [x1, y1], [x1 + ux * h + nx, y1 + uy * h + ny], [x2 - ux * h + nx, y2 - uy * h + ny],
+    [x2, y2], [x2 - ux * h - nx, y2 - uy * h - ny], [x1 + ux * h - nx, y1 + uy * h - ny],
+  ]
+  return pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ')
+}
+// the speaker is two blocks, its box and its cone, split by a gap like neighboring segments
+const SPEAKER_BARS = [
+  '2.5,9.4 6.1,9.4 6.1,14.6 2.5,14.6',
+  '7.3,9.2 11.8,4.8 11.8,19.2 7.3,14.8',
+]
+// the sound: two upright segments, the far one taller
+const WAVE_BARS = [
+  bar(15.4, 9.2, 15.4, 14.8, 2.4),
+  bar(19.6, 6.4, 19.6, 17.6, 2.4),
+]
+const MUTE_BARS = [
+  bar(14.6, 8.8, 21.4, 15.2, 2.4),
+  bar(14.6, 15.2, 21.4, 8.8, 2.4),
+]
+
 function SoundToggle() {
   const [muted, setMutedState] = useState(isMuted())
   useEffect(() => onMutedChange(setMutedState), [])
@@ -385,14 +414,13 @@ function SoundToggle() {
       <button className={'ms-stat ms-sound' + (muted ? ' is-muted' : '')}
               onClick={() => setMuted(!muted)}
               aria-pressed={!muted}
-              title={muted ? 'Sound is off. Click to turn it on' : 'Sound is on. Click to turn it off'}>
+              title={muted ? 'Sound off' : 'Sound on'}>
         <span className="ms-sound-glass">
-          {/* drawn like the counters' digits: lit parts red, unlit parts a dim ghost */}
+          {/* built from the same slanted bars as the counters' digits: lit bars red, unlit ones a ghost */}
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <polygon className="on" points="2.5,9 7,9 12,4.2 12,19.8 7,15 2.5,15"/>
-            <path className={muted ? 'off' : 'on'} d="M15.2 9.2a3.8 3.8 0 0 1 0 5.6"/>
-            <path className={muted ? 'off' : 'on'} d="M18.2 6.2a8 8 0 0 1 0 11.6"/>
-            {muted && <path className="on" d="M15 9l6 6M21 9l-6 6"/>}
+            {SPEAKER_BARS.map((points, i) => <polygon key={'s' + i} points={points} className="on"/>)}
+            {WAVE_BARS.map((points, i) => <polygon key={'w' + i} points={points} className={muted ? 'off' : 'on'}/>)}
+            {muted && MUTE_BARS.map((points, i) => <polygon key={'x' + i} points={points} className="on"/>)}
           </svg>
         </span>
         <span className="ms-stat-label">{muted ? 'muted' : 'sound'}</span>
