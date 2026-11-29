@@ -2,18 +2,16 @@ import {Index, Minefield} from "./minefield";
 import {revealDistances, waveStepMs} from "./wave";
 
 // What a reveal should sound like, worked out from the board before and after it. Kept apart from
-// the Web Audio code so it can be tested.
-//
-// Like 2048's merges, every uncovered cell has its own note: its number picks a step up the
-// C major chord (0 is C, 1 is E, 2 is G, 3 the next C, ...). Cells uncovered together sound
-// together, so opening around a number plays a real chord made of what it uncovered, and a single
-// reveal plays one note.
-// A clearing (anything that opens an empty cell) instead climbs the major scale from the bottom,
-// one note per ring as the wave spreads: every clearing starts over at do.
+// the Web Audio code so it can be tested. Mike's spec (2026-11-29), and every click starts at C:
+//   - one cell uncovered: C
+//   - several cells at once without a clearing (opening around a number): one chord built up from
+//     C, a note per cell: C, E, G, then on up the chord's notes (C E G C E G ...)
+//   - a clearing: single notes climbing the C major scale from C, one per ring as the wave goes out
 export type RevealSound =
     | {kind: 'none'}
-    | {kind: 'notes', steps: number[]}
-    | {kind: 'wave', rings: number[], stepMs: number, chordSteps: number[]}
+    // chord steps: 0 is C, 1 is E, 2 is G, 3 the next C, ...
+    | {kind: 'chord', steps: number[]}
+    | {kind: 'wave', rings: number[], stepMs: number}
 
 export interface RevealResult {
   sound: RevealSound
@@ -25,19 +23,12 @@ export function planReveal(before: Minefield, after: Minefield, origin: Index): 
   const dist = revealDistances(before, after, origin)
   const delays = new Map<string, number>()
   if (dist.size === 0 || after.isLoss()) return {sound: {kind: 'none'}, delays}
-  const isChord = before.getCell(origin).revealed
-  const cells = Array.from(dist.keys()).map(key => {
+  const opensEmpty = Array.from(dist.keys()).some(key => {
     const [row, col] = key.split(',').map(Number)
-    return {row, col}
+    return after.getNeighborMineCount({row, col}) === 0
   })
-  const counts = cells.map(index => after.getNeighborMineCount(index))
-  // a chord also sounds the number that was clicked, so it always has a root under it
-  const steps = uniqueSorted([...(isChord ? [before.getNeighborMineCount(origin)] : []), ...counts])
-  // a chord click whose cells all share the root's note still sounds as a chord: add the next
-  // chord tone above it
-  if (isChord && steps.length === 1) steps.push(steps[0] + 1)
-  if (!counts.includes(0)) {
-    return {sound: {kind: 'notes', steps}, delays}
+  if (!opensEmpty) {
+    return {sound: {kind: 'chord', steps: Array.from({length: dist.size}, (_, i) => i)}, delays}
   }
   const maxD = Math.max(...Array.from(dist.values()))
   const stepMs = waveStepMs(maxD)
@@ -46,7 +37,7 @@ export function planReveal(before: Minefield, after: Minefield, origin: Index): 
     rings[Math.floor(d)]++
     delays.set(key, Math.round(d * stepMs))
   })
-  return {sound: {kind: 'wave', rings, stepMs, chordSteps: isChord ? steps : []}, delays}
+  return {sound: {kind: 'wave', rings, stepMs}, delays}
 }
 
 // The solver only hands over boards, so its reveal's origin is found from what changed: a newly
@@ -63,23 +54,17 @@ export function solverRevealOrigin(before: Minefield, after: Minefield): Index |
   return any
 }
 
-function uniqueSorted(xs: number[]) {
-  return Array.from(new Set(xs)).sort((a, b) => a - b)
-}
-
 // the longest climb: two octaves of the scale
 export const MAX_WAVE_NOTES = 15
 
-// The notes of a clearing's climb: scale degree 0, 1, 2, ... (do re mi ...), each landing on the
-// ring it plays with. Long clearings spread at most MAX_WAVE_NOTES notes evenly over their rings.
-// After a chord, the climb starts just above the chord's root.
-export function waveNotes(rings: number[], afterChord: boolean): {ring: number, degree: number}[] {
-  const first = afterChord ? 1 : 0
-  const count = Math.min(rings.length - first, MAX_WAVE_NOTES)
+// The notes of a clearing's climb: scale degree 0, 1, 2, ... (C D E ...), each landing on the ring
+// it plays with. Long clearings spread at most MAX_WAVE_NOTES notes evenly over their rings.
+export function waveNotes(rings: number[]): {ring: number, degree: number}[] {
+  const count = Math.min(rings.length, MAX_WAVE_NOTES)
   const notes = []
   for (let j = 0; j < count; j++) {
-    const ring = count === 1 ? first : first + Math.round((j * (rings.length - 1 - first)) / (count - 1))
-    notes.push({ring, degree: j + first})
+    const ring = count === 1 ? 0 : Math.round((j * (rings.length - 1)) / (count - 1))
+    notes.push({ring, degree: j})
   }
   return notes
 }

@@ -1,8 +1,8 @@
 // Every sound is synthesized here with Web Audio, one short recipe each, one gesture each:
 //   flag    a falling wooden knock (planting it); unflag is the same knock rising (pulling it out)
-//   reveal  a bell note per uncovered cell, picked by its number; cells uncovered together ring
-//           together, so opening around a number is a chord of what it uncovered (like 2048)
-//   wave    a clearing climbs the major scale from do, one note per ring as it opens
+//   reveal  one cell: C. Several at once without a clearing: a chord up from C, a note per cell
+//           (C E G C E ...), all together
+//   wave    a clearing climbs the C major scale from C, one note per ring as it opens
 //   win     the chord rolled up to the high C, ringing out
 
 import {RevealSound, waveNotes} from "./model/soundPlan";
@@ -93,8 +93,7 @@ export function playUnflag() {
 
 // Notes, the way 2048 does its merges: a plucked bell (a round triangle that rings, with a short
 // square edge on the attack), and every note that sounds at the same moment forms one chord.
-// Uncovered cells climb the notes of the C major chord by their number (C E G C E G ...), and a
-// clearing climbs the C major scale.
+// Every reveal starts from C: chords stack C E G C ..., clearings climb C D E F ...
 const C4 = 261.63 // low notes are hard to hear on laptop and phone speakers
 const MAJOR = [0, 2, 4, 5, 7, 9, 11]
 const CHORD = [0, 4, 7]
@@ -134,16 +133,13 @@ export function playReveal(sound: RevealSound) {
   const c = audio()
   if (!c) return
   const t0 = c.currentTime + 0.01
-  if (sound.kind === 'notes') {
+  if (sound.kind === 'chord') {
     chord(c, t0, sound.steps.map(chordFreq))
     return
   }
-  // a clearing: do re mi ... one note per ring as it opens, starting over at do every time.
-  // After a chord click, the chord sounds first and the climb carries on above it.
-  const afterChord = sound.chordSteps.length > 0
-  if (afterChord) chord(c, t0, sound.chordSteps.map(chordFreq))
+  // a clearing: C D E ... one note per ring as it opens, from C every time
   const biggest = Math.max(...sound.rings)
-  for (const {ring, degree} of waveNotes(sound.rings, afterChord)) {
+  for (const {ring, degree} of waveNotes(sound.rings)) {
     const weight = 0.55 + 0.45 * Math.sqrt(sound.rings[ring] / biggest)
     bell(c, t0 + (ring * sound.stepMs) / 1000, scaleFreq(degree), 0.2 * weight, 0.35)
   }
