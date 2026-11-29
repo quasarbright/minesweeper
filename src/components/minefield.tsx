@@ -2,7 +2,7 @@ import {Index, Minefield} from "../model/minefield";
 import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {CountSetSolver} from "../model/solver";
 import {indexKey, revealDistances, waveStepMs} from "../model/wave";
-import {isMuted, onMutedChange, playFlag, playReveal, playUnflag, playWave, setMuted} from "../sound";
+import {isMuted, onMutedChange, playChord, playFlag, playReveal, playSolveFlag, playSolveStep, playUnflag, playWave, playWin, setMuted} from "../sound";
 
 export interface MinefieldViewProps {
   initialMinefield: Minefield
@@ -40,6 +40,7 @@ export function MinefieldView({initialMinefield, useRemainingNeighborMineCount, 
       setEndState(minefield)
       setMinefield(minefield => minefield.revealAll())
       setEndTime(Date.now())
+      if (minefield.isWin()) playWin()
     }
   }, [isOver]);
 
@@ -62,7 +63,14 @@ export function MinefieldView({initialMinefield, useRemainingNeighborMineCount, 
         minefields.push(minefield)
       }).solve();
       (async () => {
+        const safeCells = minefield.width * minefield.height - minefield.numMines
+        const revealed = (m: Minefield) => Array.from(m.indices()).filter(i => m.getCell(i).revealed).length
+        let previous = minefield
         for (const minefield of minefields) {
+          // hear it go: a knock per flag, and per reveal a note that climbs as the board clears
+          if (minefield.numFlags() > previous.numFlags()) playSolveFlag()
+          else if (!minefield.isWin()) playSolveStep(revealed(minefield) / safeCells)
+          previous = minefield
           setMinefield(minefield)
           if (minefield.isWin() || minefield.isLoss()) {
             break
@@ -84,19 +92,21 @@ export function MinefieldView({initialMinefield, useRemainingNeighborMineCount, 
     const dist = revealDistances(minefield, next, index)
     setMinefield(next)
     if (dist.size === 0) return
+    const isChord = minefield.getCell(index).revealed
     const opensEmpty = Array.from(dist.keys()).some(key => {
       const [row, col] = key.split(',').map(Number)
       return !next.getCell({row, col}).mine && next.getNeighborMineCount({row, col}) === 0
     })
     if (!opensEmpty || next.isLoss()) {
-      playReveal()
+      if (isChord) playChord()
+      else playReveal()
       return
     }
     const maxD = Math.max(...Array.from(dist.values()))
     const step = waveStepMs(maxD)
     const rings: number[] = Array(Math.floor(maxD) + 1).fill(0)
     dist.forEach(d => { rings[Math.floor(d)]++ })
-    playWave(rings.filter(n => n > 0), step)
+    playWave(rings, step, isChord)
     setWaveDelays(old => {
       const merged = {...old}
       dist.forEach((d, key) => { if (!(key in merged)) merged[key] = Math.round(d * step) })
