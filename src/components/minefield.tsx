@@ -1,8 +1,9 @@
 import {Index, Minefield} from "../model/minefield";
 import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {CountSetSolver} from "../model/solver";
-import {indexKey, revealDistances, waveStepMs} from "../model/wave";
-import {isMuted, onMutedChange, playChord, playFlag, playReveal, playSolveFlag, playSolveStep, playUnflag, playWave, playWin, setMuted} from "../sound";
+import {indexKey} from "../model/wave";
+import {planReveal, solverRevealOrigin} from "../model/soundPlan";
+import {isMuted, onMutedChange, playFlag, playReveal, playSolveFlag, playUnflag, playWin, setMuted} from "../sound";
 
 export interface MinefieldViewProps {
   initialMinefield: Minefield
@@ -63,13 +64,16 @@ export function MinefieldView({initialMinefield, useRemainingNeighborMineCount, 
         minefields.push(minefield)
       }).solve();
       (async () => {
-        const safeCells = minefield.width * minefield.height - minefield.numMines
-        const revealed = (m: Minefield) => Array.from(m.indices()).filter(i => m.getCell(i).revealed).length
         let previous = minefield
         for (const minefield of minefields) {
-          // hear it go: a knock per flag, and per reveal a note that climbs as the board clears
-          if (minefield.numFlags() > previous.numFlags()) playSolveFlag()
-          else if (!minefield.isWin()) playSolveStep(revealed(minefield) / safeCells)
+          // hear and see it go: a knock per flag, and each reveal sounds and spreads like the
+          // player's own (a note, or a clearing that climbs from do)
+          if (minefield.numFlags() > previous.numFlags()) {
+            playSolveFlag()
+          } else {
+            const origin = solverRevealOrigin(previous, minefield)
+            if (origin) showReveal(previous, minefield, origin)
+          }
           previous = minefield
           setMinefield(minefield)
           if (minefield.isWin() || minefield.isLoss()) {
@@ -86,32 +90,24 @@ export function MinefieldView({initialMinefield, useRemainingNeighborMineCount, 
   // waits. Entries are never overwritten, so a cell's animation never restarts.
   const [waveDelays, setWaveDelays] = useState<Record<string, number>>({})
 
+  // the drawing and sound for one reveal, by the player or the solver
+  function showReveal(before: Minefield, after: Minefield, origin: Index) {
+    const {sound, delays} = planReveal(before, after, origin)
+    playReveal(sound)
+    if (delays.size > 0) {
+      setWaveDelays(old => {
+        const merged = {...old}
+        delays.forEach((d, key) => { if (!(key in merged)) merged[key] = d })
+        return merged
+      })
+    }
+  }
+
   function reveal(index: Index) {
     if (solving || isOver) return
     const next = minefield.reveal(index)
-    const dist = revealDistances(minefield, next, index)
     setMinefield(next)
-    if (dist.size === 0) return
-    const isChord = minefield.getCell(index).revealed
-    const opensEmpty = Array.from(dist.keys()).some(key => {
-      const [row, col] = key.split(',').map(Number)
-      return !next.getCell({row, col}).mine && next.getNeighborMineCount({row, col}) === 0
-    })
-    if (!opensEmpty || next.isLoss()) {
-      if (isChord) playChord()
-      else playReveal()
-      return
-    }
-    const maxD = Math.max(...Array.from(dist.values()))
-    const step = waveStepMs(maxD)
-    const rings: number[] = Array(Math.floor(maxD) + 1).fill(0)
-    dist.forEach(d => { rings[Math.floor(d)]++ })
-    playWave(rings, step, isChord)
-    setWaveDelays(old => {
-      const merged = {...old}
-      dist.forEach((d, key) => { if (!(key in merged)) merged[key] = Math.round(d * step) })
-      return merged
-    })
+    showReveal(minefield, next, index)
   }
 
   function flag(index: Index) {
