@@ -1,6 +1,8 @@
 import {Index, Minefield} from "../model/minefield";
 import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {CountSetSolver} from "../model/solver";
+import {indexKey, revealDistances, waveStepMs} from "../model/wave";
+import {isMuted, onMutedChange, playFlag, playReveal, playUnflag, playWave, setMuted} from "../sound";
 
 export interface MinefieldViewProps {
   initialMinefield: Minefield
@@ -71,6 +73,46 @@ export function MinefieldView({initialMinefield, useRemainingNeighborMineCount, 
     }
   }, [solving]);
 
+  // what each player reveal uncovered, and when each cell's cover should lift (ms after the
+  // click), so a clearing spreads out as a wave. The game state updates at once; only the drawing
+  // waits. Entries are never overwritten, so a cell's animation never restarts.
+  const [waveDelays, setWaveDelays] = useState<Record<string, number>>({})
+
+  function reveal(index: Index) {
+    if (solving || isOver) return
+    const next = minefield.reveal(index)
+    const dist = revealDistances(minefield, next, index)
+    setMinefield(next)
+    if (dist.size === 0) return
+    const opensEmpty = Array.from(dist.keys()).some(key => {
+      const [row, col] = key.split(',').map(Number)
+      return !next.getCell({row, col}).mine && next.getNeighborMineCount({row, col}) === 0
+    })
+    if (!opensEmpty || next.isLoss()) {
+      playReveal()
+      return
+    }
+    const maxD = Math.max(...Array.from(dist.values()))
+    const step = waveStepMs(maxD)
+    const rings: number[] = Array(Math.floor(maxD) + 1).fill(0)
+    dist.forEach(d => { rings[Math.floor(d)]++ })
+    playWave(rings.filter(n => n > 0), step)
+    setWaveDelays(old => {
+      const merged = {...old}
+      dist.forEach((d, key) => { if (!(key in merged)) merged[key] = Math.round(d * step) })
+      return merged
+    })
+  }
+
+  function flag(index: Index) {
+    if (solving || isOver) return
+    const cell = minefield.getCell(index)
+    if (cell.revealed) return
+    if (cell.flagged) playUnflag()
+    else playFlag()
+    setMinefield(minefield.flag(index))
+  }
+
   // phones are tall: show a wide board on its side so the cells stay big enough to tap.
   // Only the drawing is transposed; the game sees the same rows and columns.
   const boardRef = useRef<HTMLDivElement>(null)
@@ -94,6 +136,7 @@ export function MinefieldView({initialMinefield, useRemainingNeighborMineCount, 
             <LedNumber value={elapsedTime ?? 0}/>
             <span className="ms-stat-label">time</span>
           </div>
+          <SoundToggle/>
         </div>
 
         <div className="ms-board-wrap" ref={boardRef}>
@@ -114,7 +157,9 @@ export function MinefieldView({initialMinefield, useRemainingNeighborMineCount, 
                             minefield={minefield}
                             endState={endState}
                             index={index}
-                            setMinefield={setMinefield}
+                            onReveal={reveal}
+                            onFlag={flag}
+                            waveDelay={waveDelays[indexKey(index)]}
                             isInitialZero={minefield.isUntouched() && JSON.stringify(index) === JSON.stringify(initialZeroIndex)}
                             useRemainingNeighborMineCount={useRemainingNeighborMineCount ?? false}
                             disabled={solving || isOver}
@@ -221,7 +266,9 @@ export interface CellProps {
   minefield: Minefield
   endState?: Minefield
   index: Index
-  setMinefield: React.Dispatch<React.SetStateAction<Minefield>>
+  onReveal: (index: Index) => void
+  onFlag: (index: Index) => void
+  waveDelay?: number
   isInitialZero: boolean
   useRemainingNeighborMineCount: boolean
   disabled?: boolean
@@ -229,7 +276,7 @@ export interface CellProps {
 
 const LONG_PRESS_MS = 380
 
-export function Cell({minefield, endState, index, setMinefield, isInitialZero, useRemainingNeighborMineCount, disabled}: CellProps) {
+export function Cell({minefield, endState, index, onReveal, onFlag, waveDelay, isInitialZero, useRemainingNeighborMineCount, disabled}: CellProps) {
   const cell = minefield.getCell(index)
   const absoluteCount = minefield.getNeighborMineCount(index)
   const count = useRemainingNeighborMineCount ? minefield.getNeighborRemainingMineCount(index) : absoluteCount
@@ -258,6 +305,10 @@ export function Cell({minefield, endState, index, setMinefield, isInitialZero, u
       classes.push(`n${count}`)
       content = count
     }
+    if (waveDelay !== undefined) {
+      classes.push('is-wave')
+      if (content !== null) content = <span className="ms-wave-num">{content}</span>
+    }
     label = absoluteCount > 0 ? String(count) : 'empty'
   } else {
     classes.push('is-hidden')
@@ -267,15 +318,11 @@ export function Cell({minefield, endState, index, setMinefield, isInitialZero, u
   if (before && !before.revealed && cell.revealed) classes.push('is-late')
 
   function flag() {
-    if (!disabled) {
-      setMinefield(minefield => minefield.flag(index))
-    }
+    if (!disabled) onFlag(index)
     return false
   }
   function clear() {
-    if (!disabled) {
-      setMinefield(minefield => minefield.reveal(index))
-    }
+    if (!disabled) onReveal(index)
   }
 
   // touch: a long press flags; the click that follows it is swallowed
@@ -293,6 +340,7 @@ export function Cell({minefield, endState, index, setMinefield, isInitialZero, u
           role="gridcell"
           aria-label={label}
           tabIndex={-1}
+          style={waveDelay !== undefined ? {'--d': `${waveDelay}ms`} as React.CSSProperties : undefined}
           onClick={() => {
             if (swallowClick.current) {
               swallowClick.current = false
@@ -324,6 +372,37 @@ export function Cell({minefield, endState, index, setMinefield, isInitialZero, u
           onPointerCancel={() => { cancelPress(); pressStart.current = undefined }}
       >
         {content}
+      </button>
+  )
+}
+
+// ---------- sound on/off, the scoreboard's third slot ----------
+
+function SoundToggle() {
+  const [muted, setMutedState] = useState(isMuted())
+  useEffect(() => onMutedChange(setMutedState), [])
+  return (
+      <button className={'ms-stat ms-sound' + (muted ? ' is-muted' : '')}
+              onClick={() => setMuted(!muted)}
+              aria-pressed={!muted}
+              title={muted ? 'Sound is off. Click to turn it on' : 'Sound is on. Click to turn it off'}>
+        <span className="ms-sound-glass">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6a1.4 1.4 0 0 1-1 .4H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/>
+            {muted ? (
+                <>
+                  <path d="M22 9l-6 6"/>
+                  <path d="M16 9l6 6"/>
+                </>
+            ) : (
+                <>
+                  <path d="M16 9a5 5 0 0 1 0 6"/>
+                  <path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>
+                </>
+            )}
+          </svg>
+        </span>
+        <span className="ms-stat-label">{muted ? 'muted' : 'sound'}</span>
       </button>
   )
 }

@@ -78,6 +78,23 @@ mike-footer { margin-top: auto; }
 }
 .ms-stat { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0 16px; }
 .ms-stat + .ms-stat { border-left: 1px solid var(--border); }
+/* sound on/off: a button dressed as a third counter, its icon behind the same glass */
+.ms-sound {
+  border-top: 0; border-right: 0; border-bottom: 0; background: none; margin: 0; cursor: pointer;
+  font: inherit; color: inherit; border-radius: 0;
+}
+.ms-sound-glass {
+  display: grid; place-items: center; width: 41px; height: 41px; border-radius: 8px;
+  background: var(--well); box-shadow: inset 0 2px 6px rgba(0,0,0,.7);
+  transition: background .15s;
+}
+.ms-sound svg {
+  width: 22px; height: 22px; fill: none; stroke: var(--text); stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.ms-sound:hover .ms-sound-glass { background: #161a24; }
+.ms-sound.is-muted svg { stroke: var(--muted); }
+.ms-sound:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; border-radius: 8px; }
 .ms-stat-label { font-size: .7rem; font-weight: 600; letter-spacing: .06em; color: var(--faint); }
 .ms-led {
   display: inline-flex; gap: 3px; padding: 6px 8px; border-radius: 8px; background: var(--well);
@@ -119,6 +136,22 @@ mike-footer { margin-top: auto; }
   cursor: default; animation: ms-open .22s ease-out;
 }
 @keyframes ms-open { from { transform: scale(.82); background: #2a3044; } }
+/* a clearing spreads out as a wave: each uncovered cell keeps a copy of its cover that drops away
+   after --d (its distance from the click), then its number fades up */
+.ms-cell.is-open.is-wave { position: relative; animation: none; }
+.ms-cell.is-wave::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(var(--tile-hi), var(--tile) 38%);
+  box-shadow: inset 0 -3px 0 var(--tile-lip), inset 0 1px 0 rgba(255,255,255,.08);
+  animation: ms-wave-cover .24s cubic-bezier(.4, 0, .7, .2) var(--d) both;
+}
+@keyframes ms-wave-cover {
+  0% { opacity: 1; transform: scale(1); }
+  35% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0; transform: scale(.35); }
+}
+.ms-wave-num { animation: ms-wave-num .22s ease-out calc(var(--d) + .1s) both; }
+@keyframes ms-wave-num { from { opacity: 0; transform: scale(.5); } }
 .is-solving .ms-cell.is-open { animation: ms-solve .5s ease-out; }
 @keyframes ms-solve { from { transform: scale(.8); background: var(--accent); } 40% { background: rgba(255, 194, 71, .35); } }
 
@@ -219,6 +252,8 @@ mike-footer { margin-top: auto; }
   .ms-seg-size { font-size: .66rem; }
   .ms-game { gap: 10px; }
   .ms-led svg { width: 14px; height: 24px; }
+  .ms-sound-glass { width: 36px; height: 36px; }
+  .ms-sound svg { width: 19px; height: 19px; }
   .ms-stat { padding: 0 12px; }
   .ms-board { padding: 6px; }
   .ms-controls { gap: 6px; flex-wrap: nowrap; }
@@ -227,5 +262,6 @@ mike-footer { margin-top: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ms-cell, .ms-board, .ms-result, .ms-cell.is-start { animation: none !important; }
+  .ms-cell, .ms-board, .ms-result, .ms-cell.is-start, .ms-wave-num { animation: none !important; }
+  .ms-cell.is-wave::before { display: none; }
 }
