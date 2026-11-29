@@ -241,7 +241,7 @@ function useBoardLayout(ref: React.RefObject<HTMLDivElement>, width: number, hei
       // between its top edge and the controls, hint and footer below it (~185px)
       const top = el.getBoundingClientRect().top + window.scrollY
       // ...unless the controls sit beside the board (short landscape screens, see App.css)
-      const side = window.matchMedia('(orientation: landscape) and (max-height: 640px) and (min-width: 700px)').matches
+      const side = !!window.matchMedia?.('(orientation: landscape) and (max-height: 640px) and (min-width: 700px)')?.matches
       const availH = Math.max(240, vh - top - (side ? 14 : 185))
       const pad = vw <= 600 ? 12 : 16
       const fit = (gap: number) => {
