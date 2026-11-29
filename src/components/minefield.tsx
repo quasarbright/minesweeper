@@ -387,19 +387,12 @@ function SoundToggle() {
               aria-pressed={!muted}
               title={muted ? 'Sound is off. Click to turn it on' : 'Sound is on. Click to turn it off'}>
         <span className="ms-sound-glass">
+          {/* drawn like the counters' digits: lit parts red, unlit parts a dim ghost */}
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6a1.4 1.4 0 0 1-1 .4H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/>
-            {muted ? (
-                <>
-                  <path d="M22 9l-6 6"/>
-                  <path d="M16 9l6 6"/>
-                </>
-            ) : (
-                <>
-                  <path d="M16 9a5 5 0 0 1 0 6"/>
-                  <path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>
-                </>
-            )}
+            <polygon className="on" points="2.5,9 7,9 12,4.2 12,19.8 7,15 2.5,15"/>
+            <path className={muted ? 'off' : 'on'} d="M15.2 9.2a3.8 3.8 0 0 1 0 5.6"/>
+            <path className={muted ? 'off' : 'on'} d="M18.2 6.2a8 8 0 0 1 0 11.6"/>
+            {muted && <path className="on" d="M15 9l6 6M21 9l-6 6"/>}
           </svg>
         </span>
         <span className="ms-stat-label">{muted ? 'muted' : 'sound'}</span>
