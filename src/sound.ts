@@ -4,6 +4,7 @@
 //           (C E G C E ...), all together
 //   wave    a clearing climbs the C major scale from C, one note per ring as it opens
 //   win     the chord rolled up to the high C, ringing out
+//   mine    one boom: noise closing from bright to dull over a dropping thump
 
 import {RevealSound, waveNotes} from "./model/soundPlan";
 
@@ -157,4 +158,32 @@ export function playWin() {
   const t = c.currentTime + 0.02
   ;[3, 4, 5].forEach((step, i) => bell(c, t + i * 0.08, chordFreq(step), 0.22, 0.3))
   bell(c, t + 0.24, chordFreq(6), 0.26, 1.1)
+}
+
+// hitting a mine: one boom. A burst of noise whose low-pass closes from bright to dull as it
+// fades, with a low thump under it that drops in pitch.
+export function playExplosion() {
+  const c = audio()
+  if (!c) return
+  const t = c.currentTime + 0.01
+  const dur = 1.3
+  const buf = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate)
+  const data = buf.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  const noise = c.createBufferSource()
+  noise.buffer = buf
+  const lp = c.createBiquadFilter()
+  lp.type = 'lowpass'
+  lp.frequency.setValueAtTime(3200, t)
+  lp.frequency.exponentialRampToValueAtTime(140, t + 0.9)
+  noise.connect(lp).connect(env(c, t, 0.6, 0.006, dur - 0.05))
+  noise.start(t)
+  noise.stop(t + dur)
+  const thump = c.createOscillator()
+  thump.type = 'sine'
+  thump.frequency.setValueAtTime(110, t)
+  thump.frequency.exponentialRampToValueAtTime(38, t + 0.5)
+  thump.connect(env(c, t, 0.6, 0.004, 0.6))
+  thump.start(t)
+  thump.stop(t + 0.7)
 }

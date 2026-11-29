@@ -3,7 +3,7 @@ import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from "reac
 import {CountSetSolver} from "../model/solver";
 import {indexKey} from "../model/wave";
 import {planReveal, solverRevealOrigin} from "../model/soundPlan";
-import {isMuted, onMutedChange, playFlag, playReveal, playSolveFlag, playUnflag, playWin, setMuted} from "../sound";
+import {isMuted, onMutedChange, playExplosion, playFlag, playReveal, playSolveFlag, playUnflag, playWin, setMuted} from "../sound";
 
 export interface MinefieldViewProps {
   initialMinefield: Minefield
@@ -42,6 +42,7 @@ export function MinefieldView({initialMinefield, useRemainingNeighborMineCount, 
       setMinefield(minefield => minefield.revealAll())
       setEndTime(Date.now())
       if (minefield.isWin()) playWin()
+      else playExplosion()
     }
   }, [isOver]);
 
